@@ -90,6 +90,25 @@ h1{font-family:var(--display);font-weight:700;font-size:2.1rem;line-height:1.1;m
 html,body{overscroll-behavior-y:contain}
 /* 가로 화면에서는 그림 높이를 줄여 아래 질문과 막대가 한 화면에 더 많이 보이게 해요 */
 @media (orientation:landscape){#tri{height:34vh;width:auto;max-width:100%;aspect-ratio:560/210;margin:0 auto}#kst{height:46vh;width:auto;max-width:100%;aspect-ratio:560/340;margin:0 auto}}
+.who{background:var(--bg);border:1px solid var(--line);border-radius:14px}
+.who>summary{cursor:pointer;padding:12px 16px;font-family:var(--display);font-size:1.15rem;line-height:1.25;word-break:keep-all;list-style:none;display:flex;align-items:center;gap:10px;touch-action:manipulation}
+.who>summary::-webkit-details-marker{display:none}
+.who>summary::before{content:"\25B6";font-size:.8rem;color:var(--accent);transition:transform .2s}
+.who[open]>summary::before{transform:rotate(90deg)}
+.who>summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:14px}
+.who-body{padding:0 16px 16px;display:flex;flex-direction:column;gap:14px}
+.kcard{display:grid;grid-template-columns:150px 1fr;gap:14px;align-items:start}
+@media (max-width:520px){.kcard{grid-template-columns:1fr}}
+.kcard ul{margin:0;padding-left:1.1em;display:flex;flex-direction:column;gap:5px;word-break:keep-all;font-size:.95rem}
+.pimg{margin:0;display:flex;flex-direction:column;align-items:center;text-align:center}
+.pimg img{width:140px;height:180px;object-fit:cover;object-position:top;border-radius:10px;border:1px solid var(--line);background:var(--paper)}
+.pimg.noimg img{display:none}
+.pimg.noimg::before{content:"그림을 불러오지 못했어요";display:flex;align-items:center;justify-content:center;width:140px;height:80px;border-radius:10px;border:1px dashed var(--line);font-size:.85rem;color:var(--muted)}
+.pimg figcaption,.kfig figcaption{font-size:.85rem;color:var(--muted);margin-top:6px;word-break:keep-all}
+.kfig{margin:0}
+.kfig svg{width:100%;height:auto;display:block;max-height:240px}
+.kfig text{font-family:var(--body);fill:var(--ink)}
+.src{margin:0;font-size:.78rem;color:var(--muted);word-break:keep-all}
 .tref{border:2px dashed var(--accent);border-radius:12px;background:var(--paper);padding:10px 14px}
 .tref summary{cursor:pointer;font-weight:700;word-break:keep-all}
 .tref h3{margin:12px 0 6px;font-size:1rem}
@@ -173,6 +192,44 @@ html,body{overscroll-behavior-y:contain}
   <section class="card" id="step3" hidden>
     <h2>케플러의 방법: 원을 직각삼각형으로</h2>
     <p class="note">약 400년 전 독일의 수학자 케플러는 포도주 통의 부피를 계산하다가, 원을 아주 가는 삼각형으로 잘게 나눠 생각했어요. 먼저 5학년 때 배운 것 하나를 떠올려 봐요.</p>
+    <details class="who" id="who9">
+      <summary>케플러는 누구일까요?</summary>
+      <div class="who-body">
+        <div class="kcard">
+          <figure class="pimg"><img src="https://upload.wikimedia.org/wikipedia/commons/7/74/JKepler.jpg" data-alt="https://upload.wikimedia.org/wikipedia/commons/6/6e/Johannes_Kepler_engraving.jpg" alt="케플러 초상화" loading="lazy" referrerpolicy="no-referrer" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.removeAttribute('data-alt')}else this.parentNode.classList.add('noimg')"><figcaption>1620년 무렵 그린 케플러 초상화를 1910년에 한 화가가 옮겨 그린 그림</figcaption></figure>
+          <ul>
+            <li>1571년, 지금의 독일 땅에서 태어난 천문학자이자 수학자예요. 지금부터 약 450년 전이에요.</li>
+            <li>아르키메데스보다 약 1800년 뒤의 사람이에요. 그동안 많은 수학자가 아르키메데스의 책을 읽고 공부했어요.</li>
+            <li>행성이 태양 둘레를 완전한 원이 아니라 조금 길쭉한 원(타원)을 그리며 돈다는 것을 밝혀낸 것으로 가장 유명해요.</li>
+          </ul>
+        </div>
+        <figure class="kfig">
+          <svg viewBox="0 0 530 190" role="img" aria-label="포도주 통 두 개. 왼쪽은 짧고 굵고, 오른쪽은 길고 가늘어요. 두 통 모두 위쪽 구멍에서 반대쪽 아래 모서리까지 막대를 꽂았는데, 막대 길이가 똑같아요.">
+            <g style="fill:var(--accent-bg);stroke:var(--ink);stroke-width:1.6">
+              <path d="M40,50 Q125,30 210,50 L210,150 Q125,170 40,150 Z"/>
+              <path d="M271,72 Q395,60 519,72 L519,128 Q395,140 271,128 Z"/>
+            </g>
+            <g style="fill:none;stroke:var(--muted);stroke-width:1.2">
+              <ellipse cx="40" cy="100" rx="10" ry="50"/><ellipse cx="210" cy="100" rx="10" ry="50"/>
+              <ellipse cx="271" cy="100" rx="6" ry="28"/><ellipse cx="519" cy="100" rx="6" ry="28"/>
+            </g>
+            <circle cx="125" cy="40" r="4" style="fill:var(--ink)"/><circle cx="395" cy="66" r="4" style="fill:var(--ink)"/>
+            <line x1="125" y1="40" x2="40" y2="150" style="stroke:var(--bad);stroke-width:3"/>
+            <line x1="395" y1="66" x2="271" y2="128" style="stroke:var(--bad);stroke-width:3"/>
+            <text x="125" y="186" text-anchor="middle" style="font-size:13px">짧고 굵은 통</text>
+            <text x="395" y="186" text-anchor="middle" style="font-size:13px">길고 가는 통</text>
+            <text x="265" y="22" text-anchor="middle" style="font-size:13px;fill:var(--bad)">빨간 막대의 길이는 같아요</text>
+          </svg>
+          <figcaption>그때 포도주 장사꾼은 통 위쪽 구멍에 막대를 꽂아, 막대가 들어간 길이만 보고 값을 정했어요. 그런데 이렇게 모양이 다른 두 통도 막대 길이가 같으면 값이 같아져요. 실제로 담긴 포도주의 양은 다를 텐데 말이에요.</figcaption>
+        </figure>
+        <ul style="margin:0;padding-left:1.1em;display:flex;flex-direction:column;gap:5px;word-break:keep-all;font-size:.95rem">
+          <li>1613년, 결혼식에 쓸 포도주를 통째로 산 케플러는 장사꾼이 막대 하나로 값을 정하는 것을 보고 이상하다고 생각했어요.</li>
+          <li>그래서 통의 부피(들어가는 양)를 제대로 계산하는 방법을 연구해, 1615년에 『포도주 통의 새로운 입체 기하학』이라는 책을 냈어요.</li>
+          <li>그 책의 맨 처음에서 케플러는 원을 셀 수 없이 많은 아주 가는 삼각형으로 나누어 원의 넓이를 구했어요. 지금부터 우리가 해 볼 방법이에요.</li>
+        </ul>
+        <p class="src">초상화: Wikimedia Commons(저작권이 끝난 옛 그림)</p>
+      </div>
+    </details>
     <h3>밑변과 높이가 같으면?</h3>
     <svg class="stage" id="tri" viewBox="0 0 560 210" role="img" aria-label="꼭짓점을 옮길 수 있는 삼각형"></svg>
     <p class="note">노란 점을 손가락으로 끌어 꼭짓점을 옮겨 보세요. 꼭짓점은 점선 위로만 움직여요.</p>
