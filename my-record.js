@@ -4,7 +4,11 @@
    - 문제를 푸는 동안에는 시간을 보여 주지 않아요(2·3차시에 초를 보여 주니 속도 경쟁이 되었음).
    - 시간은 학생이 화면을 건드린 사이만 세요. 1분 넘게 손대지 않은 동안(선생님 설명을 듣는 시간 등)은
      1분까지만 넣어요. 그래서 '대략'의 시간이에요.
-   - 학생별 기록을 어디로 보내지 않아요. 이 태블릿에만 남아요. */
+   - 학생별 기록을 어디로 보내지 않아요. 이 태블릿에만 남아요.
+   - 팝업 아래 '선생님께 보여 줄 QR 만들기'를 누르면, 기록을 짧은 글자로 줄여 QR 그림으로 보여 줘요.
+     선생님이 '기록 모으기' 화면(collect.html)의 카메라로 찍으면 선생님 태블릿에 한 줄로 쌓여요.
+     QR 안에는 번호와 문제별 시도·힌트·시간·맞힘만 들어가요(이름, 틀린 답 글자는 넣지 않아요).
+     QR 글자 모양: CAREC1|차시|번호|문제id.시도.힌트.초.맞힘(1/0),... */
 (function(){
   "use strict";
   const GAP=60000;
@@ -28,10 +32,17 @@ dialog.carec::backdrop{background:rgba(0,0,0,.45)}
 .carec td.w small{display:block;color:var(--muted);font-size:.82rem}
 .carec .ok{color:var(--ok);font-weight:700}
 .carec .yet{color:var(--muted)}
-.carec-close{align-self:flex-end}`;document.head.appendChild(st);}
+.carec-close{align-self:flex-end}
+.carec-qr{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:8px;border-top:1px dashed var(--line)}
+.carec-qr label{font-weight:700}
+.carec-qr input{font:inherit;font-size:1.1rem;width:4.2em;padding:6px 8px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);text-align:center}
+.carec-qrbox{flex-basis:100%;display:flex;flex-direction:column;align-items:center;gap:6px}
+.carec-qrbox img{width:min(300px,70vw);height:auto;background:#fff;padding:10px;border-radius:8px;image-rendering:pixelated}
+.carec-qrmsg{font-size:.9rem;color:var(--muted);text-align:center;word-break:keep-all}
+.carec-qrerr{color:#b23a48;font-size:.9rem;flex-basis:100%}`;document.head.appendChild(st);}
 
   window.CARec={create(o){
-    const key=o.key,items=o.items,withHints=!!o.hints,title=o.title||"내가 고민한 기록";
+    const key=o.key,items=o.items,code=o.code||"",withHints=!!o.hints,title=o.title||"내가 고민한 기록";
     const byId=Object.fromEntries(items.map((it,i)=>[it.id,i]));
     let st={},cur=null,last=null;
     function load(){try{const v=JSON.parse(localStorage.getItem(key)||"{}");st=v&&typeof v.s==="object"&&v.s?v.s:{};}catch(_){st={};}}
@@ -64,7 +75,10 @@ dialog.carec::backdrop{background:rgba(0,0,0,.45)}
 <p class="carec-sum">${sumTxt(solved)} · 한 번에 맞힌 문제 ${first.length}개${total>=1000?` · 모두 합쳐 ${fmt(total)}`:""}</p>
 <p class="carec-note">여러 번 시도한 문제는 그만큼 끝까지 생각한 문제예요. 걸린 시간은 대략이에요(화면을 오래 건드리지 않은 시간은 빼고 셌어요).</p>
 ${rows.length?`<div class="carec-wrap"><table>${head}${body}</table></div>`:`<p>아직 푼 문제가 없어요.</p>`}
+${code?`<div class="carec-qr"><label for="carec-num">내 번호</label><input id="carec-num" type="text" inputmode="numeric" maxlength="2" autocomplete="off" value="${esc(getNum())}"><button class="btn carec-mkqr" type="button">선생님께 보여 줄 QR 만들기</button><p class="carec-qrerr" role="alert"></p><div class="carec-qrbox" hidden></div></div>`:""}
 <button class="btn carec-close" type="button">닫기</button></div>`;
+        if(code){const mk=d.querySelector(".carec-mkqr");mk.onclick=()=>makeQR(d);
+          d.querySelector("#carec-num").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();makeQR(d);}});}
         if(typeof d.showModal==="function"){if(!d.open)d.showModal();}else d.setAttribute("open","");
         d.querySelector(".carec-close").focus();},
       /* 기록 버튼을 그 자리(box) 맨 아래에 붙여요 */
@@ -75,6 +89,22 @@ ${rows.length?`<div class="carec-wrap"><table>${head}${body}</table></div>`:`<p>
     function sumTxt(solved){const gs=[...new Set(items.map(it=>it.g).filter(Boolean))];
       if(!gs.length)return `푼 문제 ${solved.length} / ${items.length}개`;
       return gs.map(g=>`${g} ${solved.filter(it=>it.g===g).length} / ${items.filter(it=>it.g===g).length}개`).join(" · ");}
+    /* ---- 선생님께 보여 줄 QR ---- */
+    function getNum(){try{return localStorage.getItem("ca-num")||"";}catch(_){return "";}}
+    function payload(n){const parts=items.filter(it=>{const r=st[it.id];return r&&(r.a||r.h||r.t>=1000);})
+        .map(it=>{const r=st[it.id];return [it.id,r.a,r.h,Math.round(r.t/1000),r.ok?1:0].join(".");});
+      return ["CAREC1",code,n,parts.join(",")].join("|");}
+    function loadLib(){return new Promise((res,rej)=>{if(window.qrcode)return res();const sc=document.createElement("script");
+      sc.src=(document.querySelector('script[src$="my-record.js"]')||{}).src.replace(/my-record\.js.*$/,"lib/qrcode.min.js");
+      sc.onload=()=>res();sc.onerror=()=>rej();document.head.appendChild(sc);});}
+    function makeQR(d){const inp=d.querySelector("#carec-num"),err=d.querySelector(".carec-qrerr"),box=d.querySelector(".carec-qrbox");
+      const n=inp.value.trim();err.textContent="";
+      if(!/^\d{1,2}$/.test(n)||+n<1){err.textContent="번호를 수로 적어 주세요.";inp.focus();return;}
+      try{localStorage.setItem("ca-num",String(+n));}catch(_){}
+      loadLib().then(()=>{const q=window.qrcode(0,"M");q.addData(payload(+n));q.make();
+        box.innerHTML=`<img alt="내 기록 QR" src="${q.createDataURL(6,4)}"><p class="carec-qrmsg">${+n}번의 기록이에요. 선생님이 찍을 때까지 이 화면을 켜 두세요.<br>더 풀었다면 QR을 다시 만들어요.</p>`;
+        box.hidden=false;box.scrollIntoView({block:"nearest"});})
+      .catch(()=>{err.textContent="QR을 만들지 못했어요. 인터넷 연결을 확인하고 다시 눌러 보세요.";});}
     function close(d){if(typeof d.close==="function")d.close();else d.removeAttribute("open");}
     return api;
   }};

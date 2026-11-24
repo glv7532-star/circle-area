@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>기록 모으기 · 원의 넓이를 찾아서</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Gowun+Dodum&display=swap">
+<script src="teacher-lock.js"></script>
+<!-- 선생님용: 학생 태블릿의 '내 기록' QR을 카메라로 찍어 이 기기에 모으고, 엑셀에서 열 수 있는 파일(CSV)로 내려받아요.
+     사진은 저장하지 않아요. QR 안의 글자만 읽어 이 태블릿(localStorage)에 남겨요. 인터넷으로 보내지 않아요. -->
+<style>
+:root{--bg:#efe8d8;--paper:#fbf7ee;--ink:#2f3a2c;--muted:#6c7462;--line:#d8ceb6;--accent:#2d5d7b;--accent-bg:#dde8ef;--ok:#2e7d4f;--bad:#b23a48;
+  --display:"Gaegu","Gowun Dodum",cursive;--body:"Gowun Dodum","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+@media (prefers-color-scheme: dark){:root{--bg:#141b26;--paper:#1f2836;--ink:#ece6d6;--muted:#a3a99c;--line:#334156;--accent:#8cc0e0;--accent-bg:#1e3446;--ok:#7fcf9c;--bad:#f08a96;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.6;padding:20px max(16px,env(safe-area-inset-left,0px)) 40px}
+.wrap{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+h1{font-family:var(--display);font-size:2.1rem;line-height:1.1;margin:0}
+p{margin:0;word-break:keep-all}
+.muted{color:var(--muted);font-size:.92rem}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{font:inherit;padding:9px 16px;border-radius:10px;border:1.5px solid var(--accent);background:var(--paper);color:var(--accent);cursor:pointer}
+.btn.primary{background:var(--accent);color:var(--paper)}
+.btn:disabled{opacity:.5;cursor:default}
+.tabs{display:flex;gap:6px}
+.tabs button{font:inherit;padding:8px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}
+.tabs button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-bg);font-weight:700}
+video{width:100%;max-height:52vh;background:#000;border-radius:10px;object-fit:contain}
+#msg{min-height:1.5em;font-weight:700}
+#msg.ok{color:var(--ok)} #msg.bad{color:var(--bad)}
+.tw{overflow:auto;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+th{background:var(--bg);font-size:.85rem;color:var(--muted)}
+td.x button{font:inherit;font-size:.82rem;padding:3px 8px;border-radius:6px;border:1px solid var(--line);background:var(--paper);color:var(--muted);cursor:pointer}
+.lock{padding:16px;border-radius:14px;border:1px solid var(--line);background:var(--paper)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>기록 모으기</h1>
+  <p class="lock" id="lock" hidden>선생님 화면(?teacher)에서 열어 주세요.</p>
+  <div id="app" hidden>
+  <div class="card">
+    <p>학생이 '내 기록 확인하기' 아래에서 번호를 적고 <b>선생님께 보여 줄 QR 만들기</b>를 누르면 QR이 나와요. 카메라를 켜고 학생 화면에 차례로 갖다 대세요.</p>
+    <p class="muted">사진은 저장하지 않아요. QR 안의 글자(번호, 문제별 시도·힌트·시간·맞힘)만 읽어 이 태블릿에 남겨요. 같은 번호를 다시 찍으면 새 기록으로 바뀌어요.</p>
+    <div class="row">
+      <button class="btn primary" id="camBtn" type="button">카메라 켜기</button>
+      <label class="btn" for="file">카메라가 안 열리면: 사진에서 읽기</label>
+      <input id="file" type="file" accept="image/*" hidden>
+    </div>
+    <video id="vid" playsinline muted hidden></video>
+    <p id="msg" role="status"></p>
+  </div>
+  <div class="card">
+    <div class="tabs" id="tabs"></div>
+    <p id="sum"></p>
+    <div class="tw"><table id="tbl"></table></div>
+    <div class="row">
+      <button class="btn primary" id="csv" type="button">엑셀 파일로 받기</button>
+      <button class="btn" id="clr" type="button">이 차시 기록 모두 지우기</button>
+    </div>
+    <p class="muted">엑셀 파일은 '다운로드' 폴더에 저장돼요. 칸마다 "시도 횟수 / 힌트 / 걸린 시간 / 맞힘(✓)"이 들어가요. 걸린 시간은 대략이에요.</p>
+  </div>
+  </div>
+</div>
+<script src="lib/jsQR.min.js"></script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const ok=window.CA_TEACHER;$("app").hidden=!ok;$("lock").hidden=!!ok;
+/* 차시별 문제 이름(학생 화면의 '내 기록'과 같은 순서) */
+const LESSONS={
+  "08":{name:"8차시",items:[["w10","1단계 지름 10cm","문제"],["w20","1단계 지름 20cm","문제"],["w30","1단계 지름 30cm","문제"],["flag","2단계 깃발","문제"],
+    ["p1","3단계 자전거","문제"],["p2","3단계 화단","문제"],["p3","3단계 훌라후프","문제"],
+    ["c1","도전 트랙","도전(선택)"],["c2","도전 대관람차","도전(선택)"],["c3","도전 자동차 바퀴","도전(선택)"],
+    ["b1","마무리 세로","문제"],["b2","마무리 가로","문제"],["b3","마무리 원 넓이","문제"],["b4","마무리 원주 자리","문제"]]},
+  "10":{name:"10·11차시",hints:true,items:[...Array.from({length:12},(_,i)=>["m"+i,"미션 "+(i+1),"기본 미션"]),...Array.from({length:12},(_,i)=>["b"+i,"도전 "+(i+1),"도전 미션"])]}
+};
+const KEY="ca-collect-v1";
+let data={};try{const v=JSON.parse(localStorage.getItem(KEY)||"{}");if(v&&typeof v==="object")data=v;}catch(_){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data));}catch(_){}};
+let view="10";
+function fmt(sec){if(!sec)return "–";const m=Math.floor(sec/60),r=sec%60;return m?(r?`${m}분 ${r}초`:`${m}분`):`${r}초`;}
+
+/* QR 글자 읽기: CAREC1|차시|번호|id.시도.힌트.초.맞힘,... */
+function parse(t){const p=String(t).split("|");if(p.length!==4||p[0]!=="CAREC1"||!LESSONS[p[1]]||!/^\d{1,2}$/.test(p[2]))return null;
+  const L=LESSONS[p[1]],ids=new Set(L.items.map(x=>x[0])),it={};
+  for(const s of p[3]?p[3].split(","):[]){const q=s.split(".");if(q.length!==5||!ids.has(q[0]))return null;
+    const [a,h,sec,o]=q.slice(1).map(Number);if([a,h,sec,o].some(n=>!Number.isFinite(n)||n<0))return null;it[q[0]]={a,h,t:sec,ok:o===1};}
+  return {code:p[1],num:+p[2],items:it};}
+function stats(L,r){const v=Object.entries(r.items);const solved=v.filter(([,x])=>x.ok);
+  const g={};for(const [id,,grp] of L.items){g[grp]=g[grp]||[0,0];g[grp][1]++;if(r.items[id]&&r.items[id].ok)g[grp][0]++;}
+  return {g,first:solved.filter(([,x])=>x.a===1).length,a:v.reduce((s,[,x])=>s+x.a,0),h:v.reduce((s,[,x])=>s+x.h,0),t:v.reduce((s,[,x])=>s+x.t,0)};}
+let lastTxt="",lastAt=0;
+function take(txt){const now=Date.now();if(txt===lastTxt&&now-lastAt<4000)return;lastTxt=txt;lastAt=now;
+  const r=parse(txt);if(!r){say("이 프로그램의 기록 QR이 아니에요.","bad");return;}
+  data[r.code]=data[r.code]||{};const again=!!data[r.code][r.num];
+  data[r.code][r.num]={items:r.items,at:now};save();view=r.code;draw();
+  say(`${LESSONS[r.code].name} ${r.num}번 기록을 ${again?"새로 바꿨어요":"읽었어요"}. (모두 ${Object.keys(data[r.code]).length}명)`,"ok");
+  if(navigator.vibrate)navigator.vibrate(80);}
+function say(t,c){$("msg").textContent=t;$("msg").className=c||"";}
+
+function draw(){
+  $("tabs").innerHTML=["08","10"].map(k=>[k,LESSONS[k]]).map(([k,L])=>`<button type="button" data-k="${k}" aria-pressed="${k===view}">${L.name} (${Object.keys(data[k]||{}).length}명)</button>`).join("");
+  const L=LESSONS[view],rows=Object.entries(data[view]||{}).sort((a,b)=>a[0]-b[0]);
+  const groups=[...new Set(L.items.map(x=>x[2]))];
+  $("sum").textContent=rows.length?`${L.name}: ${rows.length}명의 기록이 모였어요.`:`${L.name}: 아직 읽은 기록이 없어요.`;
+  $("tbl").innerHTML=`<tr><th>번호</th>${groups.map(g=>`<th>${g}</th>`).join("")}<th>한 번에 맞힘</th><th>시도 합</th>${L.hints?"<th>힌트 합</th>":""}<th>시간 합</th><th></th></tr>`+
+    rows.map(([n,r])=>{const s=stats(L,r);return `<tr><td>${n}</td>${groups.map(g=>`<td>${s.g[g][0]} / ${s.g[g][1]}</td>`).join("")}<td>${s.first}</td><td>${s.a}</td>${L.hints?`<td>${s.h}</td>`:""}<td>${fmt(s.t)}</td><td class="x"><button type="button" data-del="${n}">지우기</button></td></tr>`;}).join("");
+  $("csv").disabled=$("clr").disabled=!rows.length;}
+$("tabs").onclick=e=>{const b=e.target.closest("button");if(b){view=b.dataset.k;draw();}};
+$("tbl").onclick=e=>{const b=e.target.closest("button[data-del]");if(!b)return;
+  if(b.dataset.arm){delete data[view][b.dataset.del];save();draw();say(`${b.dataset.del}번 기록을 지웠어요.`);}
+  else{b.dataset.arm="1";b.textContent="한 번 더";setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent="지우기";}},3000);}};
+let clrArm=0;
+$("clr").onclick=()=>{if(Date.now()-clrArm>4000){clrArm=Date.now();$("clr").textContent="한 번 더 누르면 지워요";setTimeout(()=>{$("clr").textContent="이 차시 기록 모두 지우기";},4000);return;}
+  clrArm=0;$("clr").textContent="이 차시 기록 모두 지우기";delete data[view];save();draw();say("이 차시 기록을 모두 지웠어요.");};
+
+/* 엑셀에서 한글이 깨지지 않도록 맨 앞에 BOM을 붙인 CSV */
+$("csv").onclick=()=>{const L=LESSONS[view],rows=Object.entries(data[view]||{}).sort((a,b)=>a[0]-b[0]);
+  const groups=[...new Set(L.items.map(x=>x[2]))];
+  const q=v=>{v=String(v);return /[",\n]/.test(v)?`"${v.replace(/"/g,'""')}"`:v;};
+  const head=["번호",...groups.map(g=>g+" 푼 수"),"한 번에 맞힘","시도 합",...(L.hints?["힌트 합"]:[]),"시간 합(분)",...L.items.map(x=>x[1]),"읽은 시각"];
+  const lines=rows.map(([n,r])=>{const s=stats(L,r);
+    return [n,...groups.map(g=>s.g[g][0]),s.first,s.a,...(L.hints?[s.h]:[]),Math.round(s.t/6)/10,
+      ...L.items.map(([id])=>{const x=r.items[id];if(!x)return "";return `${x.a}번${L.hints?` / 힌트 ${x.h}`:""} / ${fmt(x.t)}${x.ok?" / ✓":" / 푸는 중"}`;}),
+      new Date(r.at).toLocaleString("ko-KR")];});
+  const csv="﻿"+[head,...lines].map(r=>r.map(q).join(",")).join("\r\n");
+  const d=new Date(),stamp=`${d.getMonth()+1}월${d.getDate()}일`;
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  a.download=`원의넓이_${L.name}_기록_${stamp}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);};
+
+/* 카메라: 가능하면 기기 내장 QR 읽기(BarcodeDetector), 안 되면 jsQR로 읽어요 */
+const cv=document.createElement("canvas"),cx=cv.getContext("2d",{willReadFrequently:true});
+let stream=null,raf=0,det=null;
+try{if("BarcodeDetector" in window)det=new BarcodeDetector({formats:["qr_code"]});}catch(_){det=null;}
+async function readFrom(src,w,h){
+  if(det){try{const r=await det.detect(src);if(r&&r.length)return r[0].rawValue;}catch(_){}}
+  const sc=Math.min(1,960/Math.max(w,h));cv.width=Math.round(w*sc);cv.height=Math.round(h*sc);cx.drawImage(src,0,0,cv.width,cv.height);
+  const img=cx.getImageData(0,0,cv.width,cv.height),c=window.jsQR&&jsQR(img.data,img.width,img.height,{inversionAttempts:"dontInvert"});return c?c.data:null;}
+let busy=false;
+async function loop(){const v=$("vid");if(!stream)return;
+  if(!busy&&v.readyState>=2&&v.videoWidth){busy=true;try{const t=await readFrom(v,v.videoWidth,v.videoHeight);if(t)take(t);}finally{busy=false;}}
+  raf=requestAnimationFrame(loop);}
+function stop(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}cancelAnimationFrame(raf);$("vid").hidden=true;$("camBtn").textContent="카메라 켜기";}
+$("camBtn").onclick=async()=>{if(stream){stop();return;}
+  if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){say("이 기기에서는 카메라를 열 수 없어요. '사진에서 읽기'를 써 주세요.","bad");return;}
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});
+    const v=$("vid");v.srcObject=stream;v.hidden=false;await v.play();$("camBtn").textContent="카메라 끄기";say("학생 화면의 QR에 카메라를 갖다 대세요.");loop();}
+  catch(_){stream=null;say("카메라를 열지 못했어요. 카메라 사용을 허락했는지 확인해 주세요.","bad");}};
+$("file").onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;
+  const im=new Image();im.onload=async()=>{const t=await readFrom(im,im.naturalWidth,im.naturalHeight);URL.revokeObjectURL(im.src);if(t)take(t);else say("사진에서 QR을 찾지 못했어요.","bad");};
+  im.src=URL.createObjectURL(f);};
+document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();});
+if(ok)draw();
+</script>
+</body>
+</html>

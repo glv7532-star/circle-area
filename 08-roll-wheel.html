@@ -75,6 +75,11 @@ h1{font-family:var(--display);font-weight:700;font-size:2.1rem;line-height:1.1;m
 .slider label b{font-family:var(--display);font-size:1.4rem}
 .rec{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;font-size:.95rem;font-variant-numeric:tabular-nums}
 .rec li{padding:6px 12px;border-radius:8px;background:var(--bg)}
+.chal{display:flex;flex-direction:column;gap:12px;padding-top:12px;border-top:1px dashed var(--line)}
+.chal-lead{margin:0;font-weight:700;word-break:keep-all}
+.chal-q{display:flex;flex-direction:column;gap:6px}
+.chal-q p{margin:0;word-break:keep-all}
+.chal-q.ok .ans input{border-color:var(--ok)}
 .prob{display:grid;grid-template-columns:88px minmax(0,1fr);gap:14px;align-items:start}
 .prob svg{width:88px;height:88px}
 .prob p{margin:0;word-break:keep-all;font-size:1.05rem}
@@ -168,7 +173,12 @@ html,body{overscroll-behavior-y:contain}
     <form class="ans" id="f3" novalidate><input id="in3" type="text" inputmode="decimal" autocomplete="off" aria-label="답"><span class="u" id="u3">cm</span><button class="btn primary" type="submit">확인하기</button></form>
     <p class="errmsg" id="err3" role="alert"></p>
     <p class="toast" id="toast3" role="status"></p>
-    <div class="row"><button class="btn primary" id="nextp" hidden>다음 문제</button><button class="btn primary" id="next3" hidden>마무리하기</button></div>
+    <div class="row"><button class="btn primary" id="nextp" hidden>다음 문제</button><button class="btn" id="chalBtn" hidden>도전 문제 풀기(골라서)</button><button class="btn primary" id="next3" hidden>마무리하기</button></div>
+    <!-- 먼저 끝낸 학생용 선택 문제. 안 풀어도 마무리로 넘어갈 수 있어요. -->
+    <div class="chal" id="chal" hidden>
+      <p class="chal-lead">먼저 끝났나요? 도전 문제를 골라서 풀어 보세요. 안 풀어도 마무리로 넘어갈 수 있어요.</p>
+      <div id="chalList"></div>
+    </div>
   </section>
 
   <!-- 마무리 -->
@@ -328,16 +338,37 @@ const PROBS=[
    hints:[[788.77,"둘레에 3.14를 곱하면 더 커져요. 원주를 알 때 지름은 어떻게 구했나요?","원주에 3.14를 곱함"],[40,"그건 반지름이에요. 문제에서는 지름을 물었어요.","반지름을 구함"]],
    gen:"지름 = 원주 ÷ 원주율이었어요. 원주율은 3.14로 계산해요.",ok:"맞아요! 251.2 ÷ 3.14 = 80cm예요."}
 ];
+/* 도전 문제(선택): 먼저 끝낸 학생용 */
+const CHAL=[
+  {id:"c1",unit:"m",ans:157,txt:"반지름이 25m인 원 모양 트랙을 한 바퀴 돌면 몇 m일까요?",
+   wrong:[[78.5,"반지름에 3.14를 곱했나요? 반지름이 25m이면 지름은 몇 m일까요?"]],gen:"트랙 한 바퀴는 원주예요. 지름 × 3.14로 구해요.",ok:"맞아요! 지름 50m, 50 × 3.14 = 157m예요."},
+  {id:"c2",unit:"m",ans:125.6,txt:"지름이 40m인 대관람차가 한 바퀴 돌면, 칸 하나는 몇 m를 움직일까요?",
+   wrong:[[62.8,"지름의 절반에 3.14를 곱했나요? 칸은 지름 40m인 원을 따라 한 바퀴 돌아요."]],gen:"칸이 움직인 거리는 대관람차의 원주예요.",ok:"맞아요! 40 × 3.14 = 125.6m예요."},
+  {id:"c3",unit:"m",ans:188.4,txt:"자동차 바퀴의 지름이 60cm예요. 바퀴가 100바퀴 돌면 자동차는 몇 m를 갈까요?",
+   wrong:[[18840,"그건 cm로 구한 답이에요. 100cm가 1m예요. m로 바꿔 보세요."],[1.884,"그건 한 바퀴만 굴러간 거리예요. 100바퀴를 굴러갔어요."],[94.2,"반지름에 3.14를 곱했나요? 바퀴의 지름은 60cm예요."]],
+   gen:"한 바퀴 거리(지름 × 3.14)를 구하고 100바퀴만큼 곱한 뒤, cm를 m로 바꿔요.",ok:"맞아요! 60 × 3.14 = 188.4cm, 100바퀴면 18840cm = 188.4m예요."}];
+function drawChal(){$("chalList").innerHTML=CHAL.map((c,k)=>`<div class="chal-q" id="cq${k}"><p><b>도전 ${k+1}</b> ${c.txt}</p>
+  <form class="ans" data-k="${k}" novalidate><input type="text" inputmode="decimal" autocomplete="off" aria-label="도전 ${k+1}의 답"><span class="u">${c.unit}</span><button class="btn primary" type="submit">확인하기</button></form>
+  <p class="toast" role="status"></p></div>`).join("");}
+drawChal();
+$("chalBtn").onclick=()=>{$("chal").hidden=false;$("chalBtn").hidden=true;$("chal").scrollIntoView({behavior:"smooth",block:"start"});};
+$("chalList").addEventListener("focusin",e=>{const f=e.target.closest("form");if(f&&typeof REC!=="undefined")REC.focus(CHAL[+f.dataset.k].id);});
+$("chalList").addEventListener("submit",e=>{e.preventDefault();const f=e.target,k=+f.dataset.k,c=CHAL[k],inp=f.querySelector("input"),tt=f.parentNode.querySelector(".toast");
+  if(inp.disabled)return;const v=num(inp.value);
+  if(isNaN(v)){inp.classList.add("err");tt.className="toast bad";tt.textContent="답을 수로 적어 주세요.";inp.focus();return;}
+  inp.classList.remove("err");const w=c.wrong.find(([x])=>Math.abs(v-x)<0.02);REC.attempt(c.id,near(v,c.ans),`${v}${c.unit}`);
+  if(near(v,c.ans)){tt.className="toast ok";tt.textContent=c.ok;inp.disabled=true;f.parentNode.classList.add("ok");return;}
+  tt.className="toast bad";tt.textContent=w?w[1]:c.gen;});
 let pi3=0;
 function setup3(i){pi3=i;if(typeof REC!=="undefined")REC.focus("p"+(i+1));const p=PROBS[i];$("pic3").innerHTML=PICS[p.pic];$("txt3").textContent=p.txt;$("u3").textContent=p.unit;
-  $("in3").value="";$("in3").disabled=false;$("err3").textContent="";$("toast3").textContent="";$("nextp").hidden=true;$("next3").hidden=true;
+  $("in3").value="";$("in3").disabled=false;$("err3").textContent="";$("toast3").textContent="";$("nextp").hidden=true;$("next3").hidden=true;$("chalBtn").hidden=true;$("chal").hidden=true;
   $("dots3").innerHTML=PROBS.map((_,k)=>`<i class="${k<i?"done":k===i?"on":""}"></i>`).join("");}
 $("in3").addEventListener("input",()=>{$("err3").textContent="";$("in3").classList.remove("err");});
 $("f3").addEventListener("submit",e=>{e.preventDefault();if($("in3").disabled)return;const p=PROBS[pi3],v=num($("in3").value),tt=$("toast3");
   if(isNaN(v)){$("in3").classList.add("err");$("err3").textContent="답을 수로 적어 주세요.";$("in3").focus();return;}
   const hh=p.hints.find(([w])=>Math.abs(v-w)<0.02);REC.attempt("p"+(pi3+1),near(v,p.ans),`${v}${p.unit}`+(hh?" · "+hh[2]:""));
   if(near(v,p.ans)){tt.className="toast ok";tt.textContent=p.ok;$("in3").disabled=true;$("dots3").children[pi3].className="done";
-    if(pi3<PROBS.length-1)$("nextp").hidden=false;else{$("next3").hidden=false;done.add(3);}return;}
+    if(pi3<PROBS.length-1)$("nextp").hidden=false;else{$("next3").hidden=false;$("chalBtn").hidden=!$("chal").hidden;done.add(3);}return;}
   const h=p.hints.find(([w])=>Math.abs(v-w)<0.02);tt.className="toast bad";tt.textContent=h?h[1]:p.gen;});
 $("nextp").onclick=()=>setup3(pi3+1);
 $("next3").onclick=()=>{done.add(4);show(4);};
@@ -399,11 +430,12 @@ function resetBridge(){
    문제마다 걸린 시간, 시도 횟수, 처음에 쓴 틀린 답을 이 태블릿에만 남겨요. 푸는 동안에는 시간을 보여 주지 않아요.
    새로 고침해도 기록은 남고, '처음부터 다시'를 누르면 지워져요. */
 let bNow=1,stepNow=1;
-const REC=CARec.create({key:"circle-rec-08",items:[
-  {id:"w10",label:"1단계 · 지름 10cm 바퀴"},{id:"w20",label:"1단계 · 지름 20cm 바퀴"},{id:"w30",label:"1단계 · 지름 30cm 바퀴"},
-  {id:"flag",label:"2단계 · 깃발에 딱 멈추기"},
-  {id:"p1",label:"3단계 · 자전거 바퀴 10바퀴"},{id:"p2",label:"3단계 · 화단 울타리"},{id:"p3",label:"3단계 · 훌라후프의 지름"},
-  {id:"b1",label:"마무리 · 직사각형의 세로"},{id:"b2",label:"마무리 · 직사각형의 가로"},{id:"b3",label:"마무리 · 원 하나의 넓이"},{id:"b4",label:"마무리 · '원주' 자리에 넣을 것"}]});
+const REC=CARec.create({key:"circle-rec-08",code:"08",items:[
+  {id:"w10",g:"문제",label:"1단계 · 지름 10cm 바퀴"},{id:"w20",g:"문제",label:"1단계 · 지름 20cm 바퀴"},{id:"w30",g:"문제",label:"1단계 · 지름 30cm 바퀴"},
+  {id:"flag",g:"문제",label:"2단계 · 깃발에 딱 멈추기"},
+  {id:"p1",g:"문제",label:"3단계 · 자전거 바퀴 10바퀴"},{id:"p2",g:"문제",label:"3단계 · 화단 울타리"},{id:"p3",g:"문제",label:"3단계 · 훌라후프의 지름"},
+  {id:"c1",g:"도전(선택)",label:"도전(선택) · 트랙 한 바퀴"},{id:"c2",g:"도전(선택)",label:"도전(선택) · 대관람차"},{id:"c3",g:"도전(선택)",label:"도전(선택) · 자동차 바퀴 100바퀴"},
+  {id:"b1",g:"문제",label:"마무리 · 직사각형의 세로"},{id:"b2",g:"문제",label:"마무리 · 직사각형의 가로"},{id:"b3",g:"문제",label:"마무리 · 원 하나의 넓이"},{id:"b4",g:"문제",label:"마무리 · '원주' 자리에 넣을 것"}]});
 function recFocus(){REC.focus(stepNow===1?"w"+d1:stepNow===2?"flag":stepNow===3?"p"+(pi3+1):"b"+bNow);}
 {const _s=show;show=function(k){const r=_s.apply(this,arguments);if(r!==false){stepNow=+k;recFocus();}return r;};}
 REC.mount($("recbox"));
@@ -416,6 +448,7 @@ function resetAll(){
   $("in1").value="";$("err1").textContent="";$("rec1").innerHTML="";$("next1").disabled=true;$("next2").disabled=true;
   ["toast1","toast2","toast3"].forEach(id=>{$(id).textContent="";$(id).className="toast";});
   resetBridge();
+  drawChal();$("chal").hidden=true;$("chalBtn").hidden=true;
   wheelSVG(10,0,[],null);show(1);
 }
 let resetArm=0;

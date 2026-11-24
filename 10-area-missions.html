@@ -77,6 +77,10 @@ h1{font-family:var(--display);font-weight:700;font-size:2.1rem;line-height:1.1;m
 .tbar button{font:inherit;font-size:.85rem;padding:5px 10px;border-radius:8px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}
 .link{background:none;border:none;color:var(--muted);text-decoration:underline;font:inherit;font-size:.88rem;cursor:pointer;padding:0;align-self:flex-start}
 #hintBtn{min-height:44px;padding:10px 12px 10px 0;font-size:.95rem}
+/* 같은 미션에서 세 번 연달아 틀리면 힌트 버튼이 반짝여요(저절로 펼치지는 않아요) */
+#hintBtn.glow{padding:10px 12px;border-radius:10px;animation:hglow 1.2s ease-in-out 4;outline:2px solid var(--accent)}
+@keyframes hglow{50%{background:var(--accent-bg)}}
+@media (prefers-reduced-motion:reduce){#hintBtn.glow{animation:none}}
 html,body{overscroll-behavior-y:contain}
 </style>
 
@@ -264,6 +268,12 @@ const BONUS=[
    hints:["원의 4분의 1 하나: 10 × 10 × 3.14 ÷ 4 = 78.5","4분의 1 원 두 개를 더하면 정사각형을 덮고, 나뭇잎 부분은 두 번 겹쳐 세어져요.","나뭇잎 = 4분의 1 원 두 개 − 정사각형"],ok:"78.5 × 2 − 100 = 57cm²"}
 ];
 let solved=new Set(),bsolved=new Set(),cur={set:"m",i:0},hintN=0;
+/* 미션마다 이미 본 힌트 수(seen)는 이 태블릿에 남겨요. 다시 열면 본 힌트를 펼쳐 두고, 다시 세지 않아요.
+   streak: 같은 미션에서 연달아 틀린 횟수(세 번이면 힌트 버튼이 반짝여요). */
+const HKEY="circle-hints-v1";let seen={},streak={};
+try{const v=JSON.parse(localStorage.getItem(HKEY)||"{}");if(v&&typeof v==="object")seen=v;}catch(_){}
+function saveSeen(){try{localStorage.setItem(HKEY,JSON.stringify(seen));}catch(_){}}
+function hintLabel(m){$("hintBtn").textContent=hintN===0?"힌트 보기":hintN<m.hints.length?"힌트 하나 더 보기":"힌트를 모두 보았어요";$("hintBtn").disabled=hintN>=m.hints.length;}
 const keySVG=on=>`<svg class="key" viewBox="0 0 30 30" aria-hidden="true"><circle cx="10" cy="15" r="7" fill="none" stroke="${on?"var(--band)":"var(--line)"}" stroke-width="4"/><path d="M16 15 H28 M24 15 V21 M28 15 V20" stroke="${on?"var(--band)":"var(--line)"}" stroke-width="4" stroke-linecap="round"/></svg>`;
 const starSVG=on=>`<svg class="key" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 3 L18.5 11 L27 11.8 L20.5 17.5 L22.5 26 L15 21.5 L7.5 26 L9.5 17.5 L3 11.8 L11.5 11Z" fill="${on?"var(--band)":"none"}" stroke="${on?"var(--band)":"var(--line)"}" stroke-width="2.5" stroke-linejoin="round"/></svg>`;
 const list=s=>s==="m"?MAIN:BONUS,doneSet=s=>s==="m"?solved:bsolved;
@@ -275,9 +285,10 @@ function renderBoard(){
   if(open){$("stars").innerHTML=`<span>받은 별 ${bsolved.size} / ${BONUS.length}</span>`+BONUS.map((_,i)=>starSVG(bsolved.has(i))).join("");$("bboard").innerHTML=BONUS.map((m,i)=>card("b",m,i)).join("");$("bdone").hidden=bsolved.size<BONUS.length;}
 }
 function openM(s,i){
-  cur={set:s,i};hintN=0;REC.focus(s+i);const m=list(s)[i],isDone=doneSet(s).has(i);
+  cur={set:s,i};REC.focus(s+i);const m=list(s)[i],isDone=doneSet(s).has(i);
   $("mtitle").textContent=`${s==="m"?"미션":"도전 미션"} ${i+1}. ${m.title}`;$("mfig").innerHTML=FIG[m.id]();$("mtxt").textContent=m.txt;$("munit").textContent=m.unit||"cm²";
-  $("min").value="";$("min").disabled=isDone;$("min").classList.remove("err");$("merr").textContent="";$("hints").innerHTML="";$("hintBtn").hidden=isDone;$("hintBtn").disabled=false;$("hintBtn").textContent="힌트 보기";
+  $("min").value="";$("min").disabled=isDone;$("min").classList.remove("err");$("merr").textContent="";$("hintBtn").hidden=isDone;$("hintBtn").classList.remove("glow");
+  hintN=Math.min(seen[s+i]||0,m.hints.length);$("hints").innerHTML=isDone?"":m.hints.slice(0,hintN).map(h=>`<li>${h}</li>`).join("");hintLabel(m);
   const tt=$("mtoast");if(isDone){tt.className="toast ok";tt.textContent=`해결한 미션이에요. ${m.ok}`;}else{tt.className="toast";tt.textContent="";}
   $("nextM").hidden=!isDone||!nextIdx();renderBoard();
 }
@@ -289,19 +300,22 @@ $("mform").addEventListener("submit",e=>{e.preventDefault();if($("min").disabled
   if(isNaN(v)){$("min").classList.add("err");$("merr").textContent="답을 수로 적어 주세요.";$("min").focus();return;}
   const w0=m.wrong.find(([x])=>Math.abs(v-x)<0.02);
   REC.attempt(s+cur.i,near(v,m.ans),`${v}${m.unit||"cm²"}`+(w0?" · "+w0[1].split(/(?<=[.?!])\s/)[0]:""));
-  if(near(v,m.ans)){doneSet(s).add(cur.i);save();tt.className="toast ok";tt.textContent=`정답! ${m.ok} ${s==="m"?"열쇠를":"별을"} 하나 얻었어요.`;$("min").disabled=true;$("hintBtn").hidden=true;
+  if(near(v,m.ans)){delete streak[s+cur.i];$("hintBtn").classList.remove("glow");doneSet(s).add(cur.i);save();tt.className="toast ok";tt.textContent=`정답! ${m.ok} ${s==="m"?"열쇠를":"별을"} 하나 얻었어요.`;$("min").disabled=true;$("hintBtn").hidden=true;
     const wasOpen=solved.size===MAIN.length&&s==="m";renderBoard();
     if(s==="m"&&solved.size===MAIN.length){setTimeout(()=>$("final").scrollIntoView({behavior:"smooth",block:"start"}),600);}
     $("nextM").hidden=!nextIdx();$("nextM").textContent=s==="m"&&solved.size===MAIN.length?"도전 미션 시작하기":"다음 미션으로";return;}
-  const w=m.wrong.find(([x])=>Math.abs(v-x)<0.02);tt.className="toast bad";tt.textContent=w?w[1]:"다시 계산해 보세요. 막히면 '힌트 보기'를 눌러요.";});
-$("hintBtn").onclick=()=>{const m=list(cur.set)[cur.i];if(hintN<m.hints.length){REC.hint(cur.set+cur.i);$("hints").insertAdjacentHTML("beforeend",`<li>${m.hints[hintN]}</li>`);hintN++;}
-  $("hintBtn").textContent=hintN<m.hints.length?"힌트 하나 더 보기":"힌트를 모두 보았어요";$("hintBtn").disabled=hintN>=m.hints.length;};
+  const w=m.wrong.find(([x])=>Math.abs(v-x)<0.02);tt.className="toast bad";tt.textContent=w?w[1]:"다시 계산해 보세요. 막히면 '힌트 보기'를 눌러요.";
+  const k=s+cur.i;streak[k]=(streak[k]||0)+1;
+  if(streak[k]>=3){if(hintN<m.hints.length){tt.textContent+=" 세 번 틀렸어요. 힌트를 보거나, 다른 미션부터 풀어도 돼요.";const hb=$("hintBtn");hb.classList.remove("glow");void hb.offsetWidth;hb.classList.add("glow");}
+    else tt.textContent+=" 세 번 틀렸어요. 다른 미션부터 풀고, 나중에 다시 와도 돼요.";}});
+$("hintBtn").onclick=()=>{const m=list(cur.set)[cur.i];$("hintBtn").classList.remove("glow");if(hintN<m.hints.length){REC.hint(cur.set+cur.i);$("hints").insertAdjacentHTML("beforeend",`<li>${m.hints[hintN]}</li>`);hintN++;seen[cur.set+cur.i]=hintN;saveSeen();}
+  hintLabel(m);};
 $("nextM").onclick=()=>{const n=nextIdx();if(n){openM(n[0],n[1]);$("mpanel").scrollIntoView({behavior:"smooth",block:"start"});}};
 
 /* ---------- 내 기록 (비밀 상자 아래 '내 기록 확인하기') ----------
    미션마다 걸린 시간, 시도 횟수, 본 힌트 수, 처음에 쓴 틀린 답을 이 태블릿에만 남겨요.
    푸는 동안에는 시간을 보여 주지 않아요. '처음부터 다시'를 누르면 진행 상황과 함께 지워져요. */
-const REC=CARec.create({key:"circle-rec-10",hints:true,items:[
+const REC=CARec.create({key:"circle-rec-10",code:"10",hints:true,items:[
   ...MAIN.map((m,i)=>({id:"m"+i,g:"기본 미션",label:`미션 ${i+1} · ${m.title}`})),
   ...BONUS.map((m,i)=>({id:"b"+i,g:"도전 미션",label:`도전 ${i+1} · ${m.title}`}))]});
 REC.mount($("recbox"));
@@ -312,7 +326,7 @@ const KEY="circle-missions-v1";
 function save(){try{localStorage.setItem(KEY,JSON.stringify({m:[...solved],b:[...bsolved]}));}catch(_){}}
 function load(){try{const v=JSON.parse(localStorage.getItem(KEY)||"{}"),ok=(a,L)=>Array.isArray(a)?a.filter(i=>Number.isInteger(i)&&i>=0&&i<L):[];
   solved=new Set(ok(v.m,MAIN.length));bsolved=new Set(ok(v.b,BONUS.length));}catch(_){solved=new Set();bsolved=new Set();}}
-function resetAll(){solved=new Set();bsolved=new Set();save();REC.clear();openM("m",0);}
+function resetAll(){solved=new Set();bsolved=new Set();save();seen={};streak={};saveSeen();REC.clear();openM("m",0);}
 let resetArm=0;
 $("reset").onclick=()=>{
   if(Date.now()-resetArm>4000){resetArm=Date.now();$("reset").textContent="정말 처음부터 할까요? 한 번 더 누르세요";setTimeout(()=>{$("reset").textContent="처음부터 다시";},4000);return;}
