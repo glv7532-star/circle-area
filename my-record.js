@@ -66,14 +66,14 @@ dialog.carec::backdrop{background:rgba(0,0,0,.45)}
         if(!d){d=document.createElement("dialog");d.id="carec-dlg";d.className="carec";d.setAttribute("aria-labelledby","carec-h");document.body.appendChild(d);
           d.addEventListener("click",e=>{if(e.target===d||e.target.closest(".carec-close"))close(d);});}
         const rows=items.filter(it=>{const r=st[it.id];return r&&(r.a||r.t>=1000||r.h);});
-        const solved=items.filter(it=>st[it.id]&&st[it.id].ok),first=solved.filter(it=>st[it.id].a===1);
+        const solved=items.filter(it=>st[it.id]&&st[it.id].ok),first=solved.filter(it=>st[it.id].a===1),firstNoHint=first.filter(it=>!st[it.id].h);
         const head=`<tr><th>문제</th><th>걸린 시간</th><th>시도</th>${withHints?"<th>힌트</th>":""}<th>처음에 쓴 틀린 답</th></tr>`;
         const body=rows.map(it=>{const r=st[it.id];
           return `<tr><td>${esc(it.label)}</td><td class="n">${fmt(r.t)}</td><td class="n">${r.ok?`<span class="ok">${r.a}번 만에 ✓</span>`:`<span class="yet">${r.a}번, 푸는 중</span>`}</td>${withHints?`<td class="n">${r.h?r.h+"개":"–"}</td>`:""}<td class="w">${r.w?esc(r.w):(r.a?"없음":"–")}${r.n?`<small>${esc(r.n)}</small>`:""}</td></tr>`;}).join("");
         const total=Object.values(st).reduce((s,r)=>s+r.t,0);
         d.innerHTML=`<div class="carec-in"><h2 id="carec-h">${esc(title)}</h2>
-<p class="carec-sum">${sumTxt(solved)} · 한 번에 맞힌 문제 ${first.length}개${total>=1000?` · 모두 합쳐 ${fmt(total)}`:""}</p>
-<p class="carec-note">여러 번 시도한 문제는 그만큼 끝까지 생각한 문제예요. 걸린 시간은 대략이에요(화면을 오래 건드리지 않은 시간은 빼고 셌어요).</p>
+<p class="carec-sum">${sumTxt(solved)} · 한 번에 맞힌 문제 ${first.length}개${withHints&&firstNoHint.length!==first.length?`(그중 힌트 없이 ${firstNoHint.length}개)`:""}${total>=1000?` · 모두 합쳐 ${fmt(total)}`:""}</p>
+<p class="carec-note">여러 번 시도한 문제는 그만큼 끝까지 생각한 문제예요. 걸린 시간은 대략이에요(화면을 1분 넘게 건드리지 않으면 1분까지만 넣었어요).</p>
 ${rows.length?`<div class="carec-wrap"><table>${head}${body}</table></div>`:`<p>아직 푼 문제가 없어요.</p>`}
 ${code?`<div class="carec-qr"><label for="carec-num">내 번호</label><input id="carec-num" type="text" inputmode="numeric" maxlength="2" autocomplete="off" value="${esc(getNum())}"><button class="btn carec-mkqr" type="button">선생님께 보여 줄 QR 만들기</button><p class="carec-qrerr" role="alert"></p><div class="carec-qrbox" hidden></div></div>`:""}
 <button class="btn carec-close" type="button">닫기</button></div>`;

@@ -93,7 +93,7 @@ function parse(t){const p=String(t).split("|");if(p.length!==4||p[0]!=="CAREC1"|
   return {code:p[1],num:+p[2],items:it};}
 function stats(L,r){const v=Object.entries(r.items);const solved=v.filter(([,x])=>x.ok);
   const g={};for(const [id,,grp] of L.items){g[grp]=g[grp]||[0,0];g[grp][1]++;if(r.items[id]&&r.items[id].ok)g[grp][0]++;}
-  return {g,first:solved.filter(([,x])=>x.a===1).length,a:v.reduce((s,[,x])=>s+x.a,0),h:v.reduce((s,[,x])=>s+x.h,0),t:v.reduce((s,[,x])=>s+x.t,0)};}
+  return {g,first:solved.filter(([,x])=>x.a===1).length,firstNH:solved.filter(([,x])=>x.a===1&&!x.h).length,a:v.reduce((s,[,x])=>s+x.a,0),h:v.reduce((s,[,x])=>s+x.h,0),t:v.reduce((s,[,x])=>s+x.t,0)};}
 let lastTxt="",lastAt=0;
 function take(txt){const now=Date.now();if(txt===lastTxt&&now-lastAt<4000)return;lastTxt=txt;lastAt=now;
   const r=parse(txt);if(!r){say("이 프로그램의 기록 QR이 아니에요.","bad");return;}
@@ -108,8 +108,8 @@ function draw(){
   const L=LESSONS[view],rows=Object.entries(data[view]||{}).sort((a,b)=>a[0]-b[0]);
   const groups=[...new Set(L.items.map(x=>x[2]))];
   $("sum").textContent=rows.length?`${L.name}: ${rows.length}명의 기록이 모였어요.`:`${L.name}: 아직 읽은 기록이 없어요.`;
-  $("tbl").innerHTML=`<tr><th>번호</th>${groups.map(g=>`<th>${g}</th>`).join("")}<th>한 번에 맞힘</th><th>시도 합</th>${L.hints?"<th>힌트 합</th>":""}<th>시간 합</th><th></th></tr>`+
-    rows.map(([n,r])=>{const s=stats(L,r);return `<tr><td>${n}</td>${groups.map(g=>`<td>${s.g[g][0]} / ${s.g[g][1]}</td>`).join("")}<td>${s.first}</td><td>${s.a}</td>${L.hints?`<td>${s.h}</td>`:""}<td>${fmt(s.t)}</td><td class="x"><button type="button" data-del="${n}">지우기</button></td></tr>`;}).join("");
+  $("tbl").innerHTML=`<tr><th>번호</th>${groups.map(g=>`<th>${g}</th>`).join("")}<th>한 번에 맞힘</th>${L.hints?"<th>힌트 없이 한 번에</th>":""}<th>시도 합</th>${L.hints?"<th>힌트 합</th>":""}<th>시간 합</th><th></th></tr>`+
+    rows.map(([n,r])=>{const s=stats(L,r);return `<tr><td>${n}</td>${groups.map(g=>`<td>${s.g[g][0]} / ${s.g[g][1]}</td>`).join("")}<td>${s.first}</td>${L.hints?`<td>${s.firstNH}</td>`:""}<td>${s.a}</td>${L.hints?`<td>${s.h}</td>`:""}<td>${fmt(s.t)}</td><td class="x"><button type="button" data-del="${n}">지우기</button></td></tr>`;}).join("");
   $("csv").disabled=$("clr").disabled=!rows.length;}
 $("tabs").onclick=e=>{const b=e.target.closest("button");if(b){view=b.dataset.k;draw();}};
 $("tbl").onclick=e=>{const b=e.target.closest("button[data-del]");if(!b)return;
@@ -123,9 +123,9 @@ $("clr").onclick=()=>{if(Date.now()-clrArm>4000){clrArm=Date.now();$("clr").text
 $("csv").onclick=()=>{const L=LESSONS[view],rows=Object.entries(data[view]||{}).sort((a,b)=>a[0]-b[0]);
   const groups=[...new Set(L.items.map(x=>x[2]))];
   const q=v=>{v=String(v);return /[",\n]/.test(v)?`"${v.replace(/"/g,'""')}"`:v;};
-  const head=["번호",...groups.map(g=>g+" 푼 수"),"한 번에 맞힘","시도 합",...(L.hints?["힌트 합"]:[]),"시간 합(분)",...L.items.map(x=>x[1]),"읽은 시각"];
+  const head=["번호",...groups.map(g=>g+" 푼 수"),"한 번에 맞힘",...(L.hints?["힌트 없이 한 번에"]:[]),"시도 합",...(L.hints?["힌트 합"]:[]),"시간 합(분)",...L.items.map(x=>x[1]),"읽은 시각"];
   const lines=rows.map(([n,r])=>{const s=stats(L,r);
-    return [n,...groups.map(g=>s.g[g][0]),s.first,s.a,...(L.hints?[s.h]:[]),Math.round(s.t/6)/10,
+    return [n,...groups.map(g=>s.g[g][0]),s.first,...(L.hints?[s.firstNH]:[]),s.a,...(L.hints?[s.h]:[]),Math.round(s.t/6)/10,
       ...L.items.map(([id])=>{const x=r.items[id];if(!x)return "";return `${x.a}번${L.hints?` / 힌트 ${x.h}`:""} / ${fmt(x.t)}${x.ok?" / ✓":" / 푸는 중"}`;}),
       new Date(r.at).toLocaleString("ko-KR")];});
   const csv="﻿"+[head,...lines].map(r=>r.map(q).join(",")).join("\r\n");
